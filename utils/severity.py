@@ -5,8 +5,6 @@ Classifies damage severity (Low / Medium / High / Critical) and road
 condition (Good / Moderate / Poor / Critical) based on detections.
 """
 
-import numpy as np
-
 # ── Damage weight table ──────────────────────────────────────────────────────
 DAMAGE_WEIGHTS = {
     "pothole":            1.0,

@@ -9,8 +9,6 @@ YOLOv8 inference engine with OpenCV fallback simulation.
 
 import os
 import time
-import cv2
-import numpy as np
 
 _model = None
 _model_error = None
@@ -84,6 +82,9 @@ def _load_model():
 
 def run_inference(image_path: str, conf_threshold: float = 0.40,
                   nms_threshold: float = 0.45) -> dict:
+    import cv2
+    import numpy as np
+
     _load_model()
     logger = _get_logger()
     started = time.time()
@@ -227,11 +228,14 @@ def _yolo_detect(img_bgr, conf_threshold, nms_threshold):
 
 
 # ── OpenCV simulation (works without any trained model) ──────────────────────
-def _opencv_simulate(img_bgr: np.ndarray) -> list:
+def _opencv_simulate(img_bgr) -> list:
     """
     Heuristic damage detection using OpenCV morphological analysis.
     Filters out smooth or highly rectangular objects to reduce false positives.
     """
+    import cv2
+    import numpy as np
+
     h, w = img_bgr.shape[:2]
     gray   = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     blur   = cv2.GaussianBlur(gray, (5, 5), 0)
@@ -385,6 +389,7 @@ def _iou(a, b):
 
 # ── Draw annotations ─────────────────────────────────────────────────────────
 def _draw_annotations(img_bgr, detections):
+    import cv2
     for det in detections:
         x1, y1, x2, y2 = det["bbox"]
         cls  = det["class_name"]

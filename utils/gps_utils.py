@@ -4,9 +4,6 @@ GPS & Mapping Utilities
 Reverse geocoding via Geopy, Google Maps link generation, Folium map builder.
 """
 
-import folium
-from geopy.geocoders import Nominatim
-from geopy.exc import GeocoderTimedOut
 from flask import current_app
 
 
@@ -14,11 +11,11 @@ from flask import current_app
 def reverse_geocode(lat: float, lon: float) -> str:
     """Return human-readable address for coordinates."""
     try:
+        from geopy.geocoders import Nominatim
+        from geopy.exc import GeocoderTimedOut
         geolocator = Nominatim(user_agent="roadguard_ai_v1")
         location   = geolocator.reverse((lat, lon), timeout=5)
         return location.address if location else f"{lat:.5f}, {lon:.5f}"
-    except GeocoderTimedOut:
-        return f"{lat:.5f}, {lon:.5f}"
     except Exception:
         return f"{lat:.5f}, {lon:.5f}"
 
@@ -49,6 +46,8 @@ def build_folium_map(detections: list) -> str:
     -------
     HTML string of the rendered map.
     """
+    import folium
+
     cfg = current_app.config
     center_lat = cfg.get("DEFAULT_MAP_CENTER_LAT", 11.0168)
     center_lon = cfg.get("DEFAULT_MAP_CENTER_LON", 76.9558)

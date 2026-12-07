@@ -178,16 +178,15 @@ def _start_keep_alive(app):
     import requests as req_lib
 
     def _ping():
-        # Wait 60s for gunicorn to fully boot before first ping
-        time.sleep(60)
-        base_url = os.environ.get("RENDER_EXTERNAL_URL", "")
+        # Wait 45s for gunicorn to fully boot before first ping
+        time.sleep(45)
+        base_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
         if not base_url:
-            # Construct from Render's service name env var if available
-            svc = os.environ.get("RENDER_SERVICE_NAME", "")
+            svc = os.environ.get("RENDER_SERVICE_NAME", "").strip().lower()
             if svc:
                 base_url = f"https://{svc}.onrender.com"
-        if not base_url:
-            return  # Not on Render, skip
+            else:
+                base_url = "https://ai-road-detection.onrender.com"
         url = base_url.rstrip("/") + "/healthz"
         while True:
             try:
@@ -195,7 +194,7 @@ def _start_keep_alive(app):
                 app.logger.info(f"[KeepAlive] Pinged {url} -> {r.status_code}")
             except Exception as e:
                 app.logger.warning(f"[KeepAlive] Ping failed: {e}")
-            time.sleep(13 * 60)  # Every 13 minutes
+            time.sleep(8 * 60)  # Every 8 minutes (well under 15-min idle window)
 
     # Only start on Render (RENDER env variable is always set there)
     if os.environ.get("RENDER"):
