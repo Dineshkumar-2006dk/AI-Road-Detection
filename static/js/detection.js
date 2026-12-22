@@ -18,6 +18,46 @@ const detectBtn      = document.getElementById('detectBtn');
 dropZone.addEventListener('click', () => imageInput.click());
 imageInput.addEventListener('change', (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); });
 
+function _formatAcc(accMeters) {
+  if (typeof accMeters !== 'number' || !isFinite(accMeters)) return '';
+  return accMeters >= 1000 ? `±${(accMeters / 1000).toFixed(1)} km` : `±${Math.round(accMeters)} m`;
+}
+
+function _setDetectedCoords(lat, lon, accuracy, ipCity = '') {
+  document.getElementById('latInput').value = lat.toFixed(6);
+  document.getElementById('lonInput').value = lon.toFixed(6);
+  const status = document.getElementById('locationStatus');
+  if (!status) return;
+  if (ipCity) {
+    status.innerHTML = `<span style="color:#ffa726;"><i class="fas fa-triangle-exclamation me-1"></i>
+      Approx. ISP location (${ipCity}): ${lat.toFixed(4)}, ${lon.toFixed(4)} — use Search above on PC for exact spot</span>`;
+    return;
+  }
+  const accTxt = _formatAcc(accuracy);
+  if (typeof accuracy === 'number' && accuracy > 500) {
+    status.innerHTML = `<span style="color:#ffa726;"><i class="fas fa-triangle-exclamation me-1"></i>
+      Approx. PC/Wi-Fi location (${accTxt}): ${lat.toFixed(4)}, ${lon.toFixed(4)} — search exact place above if needed</span>`;
+  } else {
+    status.innerHTML = `<span style="color:#66bb6a;"><i class="fas fa-check me-1"></i>
+      GPS captured${accTxt ? ' (' + accTxt + ')' : ''}: ${lat.toFixed(4)}, ${lon.toFixed(4)}</span>`;
+  }
+}
+
+async function _fetchIpFallback(statusEl) {
+  try {
+    const res = await fetch('https://ipapi.co/json/');
+    const ipData = await res.json();
+    if (ipData.latitude && ipData.longitude) {
+      _setDetectedCoords(ipData.latitude, ipData.longitude, null, ipData.city || 'ISP');
+      return true;
+    }
+  } catch (_) {}
+  if (statusEl) {
+    statusEl.innerHTML = '<span style="color:#ef5350;"><i class="fas fa-times me-1"></i>Could not detect location. Use Search or enter manually.</span>';
+  }
+  return false;
+}
+
 // ── Auto-detect GPS on page load ──────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   // Auto-fill notification email from settings if auto-send is ON
@@ -27,32 +67,15 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? window.notificationEmail : '';
     if (autoEmail) emailInput.value = autoEmail;
   }
-  // Auto-detect GPS silently on page load
+  // Auto-detect high-accuracy GPS on page load
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        document.getElementById('latInput').value = pos.coords.latitude.toFixed(6);
-        document.getElementById('lonInput').value = pos.coords.longitude.toFixed(6);
-        const status = document.getElementById('locationStatus');
-        if (status) status.innerHTML = `<span style="color:#66bb6a;"><i class="fas fa-check me-1"></i>
-          Current location auto-detected (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})</span>`;
-      },
-      async () => {
-        // GPS denied → silent IP-based fallback
-        try {
-          const res = await fetch('https://ipapi.co/json/');
-          const ipData = await res.json();
-          if (ipData.latitude && ipData.longitude) {
-            document.getElementById('latInput').value  = ipData.latitude.toFixed(6);
-            document.getElementById('lonInput').value  = ipData.longitude.toFixed(6);
-            const status = document.getElementById('locationStatus');
-            if (status) status.innerHTML = `<span style="color:#ffa726;"><i class="fas fa-map-pin me-1"></i>
-              Approximate location: ${ipData.city || ''} (${ipData.latitude.toFixed(4)}, ${ipData.longitude.toFixed(4)})</span>`;
-          }
-        } catch (_) { /* silent — user can click Auto Detect or type manually */ }
-      },
-      { timeout: 8000, enableHighAccuracy: false, maximumAge: 60000 }
+      (pos) => _setDetectedCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+      () => _fetchIpFallback(null),
+      { timeout: 12000, enableHighAccuracy: true, maximumAge: 0 }
     );
+  } else {
+    _fetchIpFallback(null);
   }
 });
 
@@ -122,30 +145,12 @@ function getLocation() {
   }
   status.innerHTML = '<span style="color:#42a5f5;"><i class="fas fa-spinner fa-spin me-1"></i>Detecting GPS location...</span>';
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      document.getElementById('latInput').value = pos.coords.latitude.toFixed(6);
-      document.getElementById('lonInput').value = pos.coords.longitude.toFixed(6);
-      status.innerHTML = `<span style="color:#66bb6a;"><i class="fas fa-check me-1"></i>
-        GPS captured: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}</span>`;
-    },
-    async (err) => {
+    (pos) => _setDetectedCoords(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+    async () => {
       status.innerHTML = '<span style="color:#ffa726;"><i class="fas fa-spinner fa-spin me-1"></i>GPS failed. Fetching IP Geolocation...</span>';
-      try {
-        const res = await fetch('https://ipapi.co/json/');
-        const ipData = await res.json();
-        if (ipData.latitude && ipData.longitude) {
-          document.getElementById('latInput').value = ipData.latitude.toFixed(6);
-          document.getElementById('lonInput').value = ipData.longitude.toFixed(6);
-          status.innerHTML = `<span style="color:#66bb6a;"><i class="fas fa-check me-1"></i>
-            Location captured: ${ipData.city || 'Success'} (${ipData.latitude.toFixed(4)}, ${ipData.longitude.toFixed(4)})</span>`;
-        } else {
-          status.innerHTML = '<span style="color:#ef5350;"><i class="fas fa-times me-1"></i>Could not detect location. Please enter manually.</span>';
-        }
-      } catch (e) {
-        status.innerHTML = '<span style="color:#ef5350;"><i class="fas fa-times me-1"></i>Could not detect location. Please enter manually.</span>';
-      }
+      await _fetchIpFallback(status);
     },
-    { timeout: 12000, enableHighAccuracy: true }
+    { timeout: 12000, enableHighAccuracy: true, maximumAge: 0 }
   );
 }
 

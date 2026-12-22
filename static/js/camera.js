@@ -11,6 +11,7 @@ let totalDetect    = 0;
 let frameCount     = 0;
 let detectInterval = 1500;
 let lat = null, lon = null;
+let manualLocationPinned = false;
 let confHistory    = [];
 let lastSpokenTime = 0;
 let fpsInterval    = null;
@@ -19,37 +20,98 @@ const video  = document.getElementById('videoFeed');
 const canvas = document.getElementById('overlayCanvas');
 const ctx    = canvas ? canvas.getContext('2d') : null;
 
-// ── Geolocation (passive watch + IP fallback) ──────────────────────────────────
-if (navigator.geolocation) {
+function _updateCamGpsUI(newLat, newLon, accuracy, labelOverride = '') {
+  lat = newLat;
+  lon = newLon;
+  const el = document.getElementById('camGpsStatus');
+  if (!el) return;
+  if (labelOverride) {
+    el.innerHTML = `<span style="color:#66bb6a;"><i class="fas fa-check me-1"></i>${labelOverride} (${lat.toFixed(4)}, ${lon.toFixed(4)})</span>`;
+    return;
+  }
+  const acc = typeof accuracy === 'number' && isFinite(accuracy) ? accuracy : null;
+  const accTxt = acc !== null ? (acc >= 1000 ? `±${(acc / 1000).toFixed(1)} km` : `±${Math.round(acc)} m`) : '';
+  if (acc !== null && acc > 500) {
+    el.innerHTML = `<span style="color:#ffa726;"><i class="fas fa-triangle-exclamation me-1"></i>Approx. PC/Wi-Fi (${accTxt}): ${lat.toFixed(4)}, ${lon.toFixed(4)}</span>`;
+  } else {
+    el.innerHTML = `<span style="color:#66bb6a;"><i class="fas fa-check me-1"></i>GPS${accTxt ? ' (' + accTxt + ')' : ''}: ${lat.toFixed(4)}, ${lon.toFixed(4)}</span>`;
+  }
+}
+
+async function _camIpFallback() {
+  try {
+    const res = await fetch('https://ipapi.co/json/');
+    const ipData = await res.json();
+    if (ipData.latitude && ipData.longitude && !manualLocationPinned) {
+      lat = ipData.latitude;
+      lon = ipData.longitude;
+      const el = document.getElementById('camGpsStatus');
+      if (el) {
+        el.innerHTML = `<span style="color:#ffa726;"><i class="fas fa-triangle-exclamation me-1"></i>Approx. ISP (${ipData.city || 'IP'}): ${lat.toFixed(4)}, ${lon.toFixed(4)}</span>`;
+      }
+      return;
+    }
+  } catch (_) {}
+  const el = document.getElementById('camGpsStatus');
+  if (el && lat === null) el.textContent = 'GPS unavailable — search place below';
+}
+
+function refreshCameraGps() {
+  manualLocationPinned = false;
+  const el = document.getElementById('camGpsStatus');
+  if (el) el.textContent = 'Detecting GPS...';
+  if (!navigator.geolocation) {
+    _camIpFallback();
+    return;
+  }
   navigator.geolocation.getCurrentPosition(
-    (pos) => { lat = pos.coords.latitude; lon = pos.coords.longitude; },
-    async () => {
-      try {
-        const res = await fetch('https://ipapi.co/json/');
-        const ipData = await res.json();
-        if (ipData.latitude && ipData.longitude) {
-          lat = ipData.latitude;
-          lon = ipData.longitude;
-        }
-      } catch (e) {}
+    (pos) => {
+      if (!manualLocationPinned) {
+        _updateCamGpsUI(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+      }
     },
-    { enableHighAccuracy: true }
+    () => _camIpFallback(),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
   );
+}
+
+async function searchCameraLocation() {
+  const input = document.getElementById('camLocSearch');
+  const q = input ? input.value.trim() : '';
+  if (!q) return;
+  const el = document.getElementById('camGpsStatus');
+  if (el) el.textContent = `Searching "${q}"...`;
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`, {
+      headers: { 'Accept-Language': 'en' }
+    });
+    const results = await res.json();
+    if (results && results.length > 0) {
+      manualLocationPinned = true;
+      const shortName = results[0].display_name.split(',').slice(0, 2).join(',');
+      _updateCamGpsUI(parseFloat(results[0].lat), parseFloat(results[0].lon), null, shortName);
+      showToast('Camera GPS location updated!', 'success', 2500);
+    } else {
+      if (el) el.textContent = `Location not found for "${q}"`;
+      showToast('Location not found', 'warning', 2500);
+    }
+  } catch (_) {
+    if (el) el.textContent = 'Location search failed';
+  }
+}
+
+// ── Geolocation (passive watch + IP fallback) ──────────────────────────────────
+refreshCameraGps();
+if (navigator.geolocation) {
   navigator.geolocation.watchPosition(
-    (pos) => { lat = pos.coords.latitude; lon = pos.coords.longitude; },
+    (pos) => {
+      if (!manualLocationPinned) {
+        _updateCamGpsUI(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+      }
+    },
     () => {},
     { enableHighAccuracy: true }
   );
-} else {
-  fetch('https://ipapi.co/json/')
-    .then(r => r.json())
-    .then(ipData => {
-      if (ipData.latitude && ipData.longitude) {
-        lat = ipData.latitude;
-        lon = ipData.longitude;
-      }
-    })
-    .catch(() => {});
 }
 
 // ── Start Camera ──────────────────────────────────────────────────────────────

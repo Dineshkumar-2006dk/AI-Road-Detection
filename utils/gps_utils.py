@@ -46,6 +46,7 @@ def build_folium_map(detections: list) -> str:
     -------
     HTML string of the rendered map.
     """
+    import html as _html
     import folium
 
     cfg = current_app.config
@@ -61,8 +62,17 @@ def build_folium_map(detections: list) -> str:
     fmap = folium.Map(
         location=[center_lat, center_lon],
         zoom_start=13,
-        tiles="CartoDB dark_matter",
+        tiles="OpenStreetMap",
     )
+
+    # Optional Satellite base layer (free, no API key required)
+    folium.TileLayer(
+        tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        attr="Tiles &copy; Esri",
+        name="Satellite View",
+        overlay=False,
+        control=True,
+    ).add_to(fmap)
 
     # Layer groups
     layers = {
@@ -124,8 +134,15 @@ def build_folium_map(detections: list) -> str:
     # Minimap
     try:
         from folium.plugins import MiniMap
-        MiniMap(toggle_display=True).add_to(fmap)
+        MiniMap(tile_layer="OpenStreetMap", toggle_display=True).add_to(fmap)
     except Exception:
         pass
 
-    return fmap._repr_html_()
+    # Render directly in a clean iframe without Jupyter's "Trust Notebook" banner
+    raw_html = fmap.get_root().render()
+    return (
+        '<iframe id="foliumMapFrame" '
+        'style="width:100%;height:600px;border:none;display:block;" '
+        f'srcdoc="{_html.escape(raw_html, quote=True)}" '
+        'allowfullscreen></iframe>'
+    )

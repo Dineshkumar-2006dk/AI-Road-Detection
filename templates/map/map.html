@@ -34,10 +34,32 @@
     {% endif %}
   </div>
   <div class="rg-card-body p-0">
-    <div id="currentLocationBox" style="padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.06);color:#78909c;font-size:13px;">
-      <i class="fas fa-location-crosshairs me-1" style="color:#42a5f5;"></i>
-      <span id="currentLocationText">Capturing current location...</span>
-      <a id="currentMapsLink" href="#" target="_blank" class="d-none" style="color:#42a5f5;margin-left:10px;">Open in Google Maps</a>
+    <div id="currentLocationBox" style="padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.06);color:#b0bec5;font-size:13px;">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <i class="fas fa-location-crosshairs me-1" style="color:#42a5f5;"></i>
+          <span id="currentLocationText">Capturing current location...</span>
+          <a id="currentMapsLink" href="#" target="_blank" class="d-none ms-2" style="color:#42a5f5;font-weight:600;">
+            <i class="fas fa-external-link-alt me-1"></i>Open in Google Maps
+          </a>
+        </div>
+        <div class="d-flex align-items-center gap-2" style="min-width:260px;flex:0 1 360px;">
+          <div class="input-group input-group-sm">
+            <input type="text" id="mapSearchInput" class="form-control form-control-sm bg-dark text-white border-secondary"
+                   placeholder="Search your exact place / college..."
+                   onkeydown="if(event.key==='Enter'){ searchMapLocation(); event.preventDefault(); }">
+            <button class="btn btn-outline-info btn-sm" type="button" onclick="searchMapLocation()" title="Search location">
+              <i class="fas fa-search"></i>
+            </button>
+            <button class="btn btn-outline-primary btn-sm" type="button" onclick="detectMapGps()" title="Retry GPS">
+              <i class="fas fa-crosshairs"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="locationHint" style="font-size:11px;color:#78909c;margin-top:6px;">
+        Tip: On a laptop/PC without a GPS chip, browser location uses Wi-Fi/ISP (often pointing to a nearby city). You can search your place above or <b>click anywhere on the map</b> to pin your exact spot.
+      </div>
     </div>
     <div id="mapFrame" style="width:100%;height:600px;border-radius:0 0 16px 16px;overflow:hidden;">
       {{ map_html | safe }}
@@ -48,46 +70,142 @@
 
 {% block extra_js %}
 <script>
-function addCurrentLocationMarker(lat, lon) {
+let currentUserMarker = null;
+let leafletMapRef     = null;
+let pendingCoords     = null;
+
+function formatAccuracy(accMeters) {
+  if (typeof accMeters !== 'number' || !isFinite(accMeters)) return '';
+  return accMeters >= 1000
+    ? `±${(accMeters / 1000).toFixed(1)} km`
+    : `±${Math.round(accMeters)} m`;
+}
+
+function updateGoogleMapsBanner(lat, lon, label, isApprox) {
   const link = `https://www.google.com/maps?q=${lat},${lon}`;
-  document.getElementById('currentLocationText').textContent =
-    `Current GPS: ${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+  const textEl = document.getElementById('currentLocationText');
+  textEl.innerHTML = isApprox
+    ? `<span style="color:#ffa726;">${label}: ${lat.toFixed(6)}, ${lon.toFixed(6)}</span>`
+    : `<span style="color:#66bb6a;">${label}: ${lat.toFixed(6)}, ${lon.toFixed(6)}</span>`;
   const mapsLink = document.getElementById('currentMapsLink');
   mapsLink.href = link;
   mapsLink.classList.remove('d-none');
-  console.log('[GPS] GPS captured:', lat, lon);
+}
 
+function placeUserMarkerOnLeaflet(lat, lon, popupTitle) {
+  const link = `https://www.google.com/maps?q=${lat},${lon}`;
+  if (!leafletMapRef || !window._foliumWin || !window._foliumWin.L) return false;
+  const L = window._foliumWin.L;
+  if (currentUserMarker) {
+    currentUserMarker.setLatLng([lat, lon]);
+  } else {
+    currentUserMarker = L.marker([lat, lon]).addTo(leafletMapRef);
+  }
+  currentUserMarker
+    .bindPopup(`<b>${popupTitle}</b><br>${lat.toFixed(6)}, ${lon.toFixed(6)}<br><a href="${link}" target="_blank">Open in Google Maps</a>`)
+    .openPopup();
+  leafletMapRef.setView([lat, lon], 15);
+  return true;
+}
+
+function initLeafletBridge() {
   const frame = document.querySelector('#mapFrame iframe');
   if (!frame) return;
-  const placeMarker = () => {
+  const attach = () => {
     try {
       const win = frame.contentWindow;
       const mapKey = Object.keys(win).find(k => k.startsWith('map_') && win[k] && win[k].setView);
       if (!mapKey || !win.L) return;
-      const map = win[mapKey];
-      win.L.marker([lat, lon]).addTo(map)
-        .bindPopup(`<b>Your current location</b><br>${lat.toFixed(6)}, ${lon.toFixed(6)}<br><a href="${link}" target="_blank">Open in Google Maps</a>`)
-        .openPopup();
-      map.setView([lat, lon], 15);
+      window._foliumWin = win;
+      leafletMapRef = win[mapKey];
+
+      if (!leafletMapRef._rgClickBound) {
+        leafletMapRef._rgClickBound = true;
+        leafletMapRef.on('click', (e) => {
+          const clat = e.latlng.lat;
+          const clon = e.latlng.lng;
+          updateGoogleMapsBanner(clat, clon, 'Pinned Location', false);
+          placeUserMarkerOnLeaflet(clat, clon, 'Pinned Location');
+        });
+      }
+
+      if (pendingCoords) {
+        placeUserMarkerOnLeaflet(pendingCoords.lat, pendingCoords.lon, pendingCoords.title);
+        pendingCoords = null;
+      }
     } catch (err) {
-      console.error('GPS map marker error:', err);
+      console.error('GPS map bridge error:', err);
     }
   };
-  frame.addEventListener('load', placeMarker, { once: true });
-  setTimeout(placeMarker, 500);
+  frame.addEventListener('load', attach);
+  setTimeout(attach, 400);
 }
 
-if (navigator.geolocation) {
-  navigator.geolocation.getCurrentPosition(
-    pos => addCurrentLocationMarker(pos.coords.latitude, pos.coords.longitude),
-    err => {
-      document.getElementById('currentLocationText').textContent = `GPS permission denied: ${err.message}`;
-      console.error('[GPS] GPS permission denied:', err.message);
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
-  );
-} else {
-  document.getElementById('currentLocationText').textContent = 'GPS unavailable: browser geolocation is not supported.';
+function addCurrentLocationMarker(lat, lon, label = 'Current GPS', isApprox = false) {
+  updateGoogleMapsBanner(lat, lon, label, isApprox);
+  pendingCoords = { lat, lon, title: label };
+  if (placeUserMarkerOnLeaflet(lat, lon, label)) {
+    pendingCoords = null;
+  }
 }
+
+async function fallbackIpLocation(reason) {
+  try {
+    const res = await fetch('https://ipapi.co/json/');
+    const ipData = await res.json();
+    if (ipData.latitude && ipData.longitude) {
+      const city = ipData.city ? ` (${ipData.city})` : '';
+      addCurrentLocationMarker(ipData.latitude, ipData.longitude, `Approx. ISP Location${city}`, true);
+      return;
+    }
+  } catch (_) {}
+  document.getElementById('currentLocationText').textContent = reason || 'Could not detect GPS. Search your location above.';
+}
+
+function detectMapGps() {
+  document.getElementById('currentLocationText').textContent = 'Detecting GPS location...';
+  if (!navigator.geolocation) {
+    fallbackIpLocation('GPS unavailable in this browser.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const acc = pos.coords.accuracy;
+      const accTxt = formatAccuracy(acc);
+      const isApprox = typeof acc === 'number' && acc > 500;
+      const label = isApprox
+        ? `Approx. PC/Wi-Fi Location (${accTxt})`
+        : `Current GPS (${accTxt || 'Accurate'})`;
+      addCurrentLocationMarker(pos.coords.latitude, pos.coords.longitude, label, isApprox);
+    },
+    err => fallbackIpLocation(`GPS unavailable (${err.message}). Search your place above.`),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+  );
+}
+
+async function searchMapLocation() {
+  const q = document.getElementById('mapSearchInput').value.trim();
+  if (!q) return;
+  document.getElementById('currentLocationText').textContent = `Searching "${q}"...`;
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`, {
+      headers: { 'Accept-Language': 'en' }
+    });
+    const results = await res.json();
+    if (results && results.length > 0) {
+      const lat = parseFloat(results[0].lat);
+      const lon = parseFloat(results[0].lon);
+      const shortName = results[0].display_name.split(',').slice(0, 2).join(',');
+      addCurrentLocationMarker(lat, lon, shortName, false);
+    } else {
+      document.getElementById('currentLocationText').textContent = `No place found for "${q}". Try another name.`;
+    }
+  } catch (e) {
+    document.getElementById('currentLocationText').textContent = 'Location search failed. Check internet connection.';
+  }
+}
+
+initLeafletBridge();
+detectMapGps();
 </script>
 {% endblock %}
