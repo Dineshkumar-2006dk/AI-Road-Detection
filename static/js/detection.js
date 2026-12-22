@@ -34,7 +34,7 @@ function _setDetectedCoords(lat, lon, accuracy, ipCity = '') {
     return;
   }
   const accTxt = _formatAcc(accuracy);
-  if (typeof accuracy === 'number' && accuracy > 500) {
+  if (typeof accuracy === 'number' && accuracy >= 200) {
     status.innerHTML = `<span style="color:#ffa726;"><i class="fas fa-triangle-exclamation me-1"></i>
       Approx. PC/Wi-Fi location (${accTxt}): ${lat.toFixed(4)}, ${lon.toFixed(4)} — search exact place above if needed</span>`;
   } else {

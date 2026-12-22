@@ -31,7 +31,7 @@ function _updateCamGpsUI(newLat, newLon, accuracy, labelOverride = '') {
   }
   const acc = typeof accuracy === 'number' && isFinite(accuracy) ? accuracy : null;
   const accTxt = acc !== null ? (acc >= 1000 ? `±${(acc / 1000).toFixed(1)} km` : `±${Math.round(acc)} m`) : '';
-  if (acc !== null && acc > 500) {
+  if (acc !== null && acc >= 200) {
     el.innerHTML = `<span style="color:#ffa726;"><i class="fas fa-triangle-exclamation me-1"></i>Approx. PC/Wi-Fi (${accTxt}): ${lat.toFixed(4)}, ${lon.toFixed(4)}</span>`;
   } else {
     el.innerHTML = `<span style="color:#66bb6a;"><i class="fas fa-check me-1"></i>GPS${accTxt ? ' (' + accTxt + ')' : ''}: ${lat.toFixed(4)}, ${lon.toFixed(4)}</span>`;

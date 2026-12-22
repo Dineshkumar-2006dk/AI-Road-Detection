@@ -77,8 +77,8 @@
             </span>
             <span id="camGpsStatus" style="font-size:12px;color:#78909c;">Detecting GPS...</span>
           </div>
-          <div class="input-group input-group-sm">
-            <input type="text" id="camLocSearch" class="form-control form-control-sm bg-dark text-white border-secondary"
+          <div class="d-flex align-items-center gap-1">
+            <input type="text" id="camLocSearch" class="form-input-sm" style="padding:5px 10px;font-size:12px;"
                    placeholder="Search exact location on PC (e.g., Villupuram / College)..."
                    onkeydown="if(event.key==='Enter'){ searchCameraLocation(); event.preventDefault(); }">
             <button class="btn btn-outline-info btn-sm" type="button" onclick="searchCameraLocation()" title="Set Location">

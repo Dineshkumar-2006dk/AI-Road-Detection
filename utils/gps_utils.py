@@ -62,7 +62,7 @@ def build_folium_map(detections: list) -> str:
     fmap = folium.Map(
         location=[center_lat, center_lon],
         zoom_start=13,
-        tiles="OpenStreetMap",
+        tiles=None,
     )
 
     # Optional Satellite base layer (free, no API key required)
@@ -72,6 +72,16 @@ def build_folium_map(detections: list) -> str:
         name="Satellite View",
         overlay=False,
         control=True,
+        show=False,
+    ).add_to(fmap)
+
+    # Default Street Map layer (free OpenStreetMap, no API key required)
+    folium.TileLayer(
+        tiles="OpenStreetMap",
+        name="Street Map (OpenStreetMap)",
+        overlay=False,
+        control=True,
+        show=True,
     ).add_to(fmap)
 
     # Layer groups
