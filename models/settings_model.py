@@ -26,8 +26,9 @@ class UserSettings(db.Model):
     camera_index      = db.Column(db.Integer, default=0)
     camera_fps        = db.Column(db.Integer, default=10)
 
-    # SMTP Custom Configuration
-    smtp_server       = db.Column(db.String(120), default="smtp.gmail.com")
+    # Email Mode & Custom Configuration
+    email_mode        = db.Column(db.String(20),  default="default")  # default | custom
+    smtp_server       = db.Column(db.String(120), default="RoadGuard AI")
     smtp_port         = db.Column(db.Integer,     default=587)
     smtp_username     = db.Column(db.String(120), nullable=True)
     smtp_password     = db.Column(db.String(120), nullable=True)
@@ -54,7 +55,8 @@ class UserSettings(db.Model):
             "notification_email": self.notification_email,
             "camera_index":       self.camera_index,
             "camera_fps":         self.camera_fps,
-            "smtp_server":        self.smtp_server,
+            "email_mode":         self.email_mode or "default",
+            "smtp_server":        "RoadGuard AI" if self.smtp_server in (None, "", "smtp.gmail.com") else self.smtp_server,
             "smtp_port":          self.smtp_port,
             "smtp_username":      self.smtp_username,
             "smtp_password":      self.smtp_password,

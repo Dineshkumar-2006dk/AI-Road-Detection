@@ -123,15 +123,17 @@ def run_migrations(app):
         is_postgres = bind_engine.name == "postgresql"
         
         new_cols = [
-            ("sms_sent", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
-            ("sms_recipient", "VARCHAR(40)", "VARCHAR(40)"),
-            ("original_image_data", "BLOB", "BYTEA"),
-            ("result_image_data", "BLOB", "BYTEA"),
+            ("detections", "sms_sent", "BOOLEAN DEFAULT 0", "BOOLEAN DEFAULT FALSE"),
+            ("detections", "sms_recipient", "VARCHAR(40)", "VARCHAR(40)"),
+            ("detections", "original_image_data", "BLOB", "BYTEA"),
+            ("detections", "result_image_data", "BLOB", "BYTEA"),
+            ("detections", "status", "VARCHAR(20) DEFAULT 'approved'", "VARCHAR(20) DEFAULT 'approved'"),
+            ("user_settings", "email_mode", "VARCHAR(20) DEFAULT 'default'", "VARCHAR(20) DEFAULT 'default'"),
         ]
         
-        for col_name, type_sqlite, type_postgres in new_cols:
+        for table_name, col_name, type_sqlite, type_postgres in new_cols:
             if is_postgres:
-                sql = f"ALTER TABLE detections ADD COLUMN IF NOT EXISTS {col_name} {type_postgres};"
+                sql = f"ALTER TABLE {table_name} ADD COLUMN IF NOT EXISTS {col_name} {type_postgres};"
                 try:
                     db.session.execute(text(sql))
                     db.session.commit()
@@ -139,7 +141,7 @@ def run_migrations(app):
                     db.session.rollback()
                     app.logger.warning(f"Failed to add column {col_name} via Postgres alter: {e}")
             else:
-                sql = f"ALTER TABLE detections ADD COLUMN {col_name} {type_sqlite};"
+                sql = f"ALTER TABLE {table_name} ADD COLUMN {col_name} {type_sqlite};"
                 try:
                     db.session.execute(text(sql))
                     db.session.commit()
@@ -147,6 +149,13 @@ def run_migrations(app):
                     db.session.rollback()
                     if "duplicate column name" not in str(e).lower():
                         app.logger.warning(f"Failed to add column {col_name} via SQLite alter: {e}")
+
+        # Fix leftover smtp.gmail.com default in existing user_settings rows
+        try:
+            db.session.execute(text("UPDATE user_settings SET smtp_server = 'RoadGuard AI' WHERE smtp_server = 'smtp.gmail.com';"))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
 
 
 def _seed_admin(app):

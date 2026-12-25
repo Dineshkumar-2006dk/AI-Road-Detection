@@ -17,9 +17,9 @@ from models.detection import Detection
 from models.settings_model import UserSettings
 from utils.yolo_inference import run_inference
 from utils.gps_utils import reverse_geocode, google_maps_link
-from utils.email_utils import send_detection_report
+from utils.email_utils import send_detection_report, resolve_email_config
 from utils.voice_alert import speak_alert
-from utils.security import validate_image, log_activity, sanitize_email
+from utils.security import validate_image, log_activity, sanitize_email, admin_required
 
 import threading
 import time
@@ -81,10 +81,10 @@ def _send_notifications_async_thread(app, detection_id, recipient_email, detecti
 
 def trigger_notifications(detection, result, settings, lat, lon, location_name, maps_link_val, recipient_email=None, source="image", sync=False):
     """Send email notification for every detection — no throttling, no skipping."""
-    # Resolve recipient email: form email first, then settings notification_email
-    if not recipient_email and settings:
-        if settings.notification_email:
-            recipient_email = sanitize_email(settings.notification_email)
+    # Resolve recipient email: form email first, then active Default/Custom email config
+    if not recipient_email:
+        resolved = resolve_email_config(settings)
+        recipient_email = sanitize_email(resolved.get("receiver_email", ""))
 
     settings_dict = settings.to_dict() if settings else None
 
@@ -142,12 +142,12 @@ def _get_thresholds():
         s = UserSettings.query.filter_by(user_id=current_user.id).first()
         if s:
             conf = s.conf_threshold
-            nms  = s.nms_threshold
     return conf, nms
 
 
 def _save_detection(result: dict, original_name: str, lat=None, lon=None,
-                    location_name=None, maps_link_val=None, source="image") -> Detection:
+                    location_name=None, maps_link_val=None, source="image",
+                    status="approved") -> Detection:
     orig_data = None
     orig_path = os.path.join(current_app.config["UPLOAD_FOLDER"], original_name)
     if os.path.exists(orig_path):
@@ -183,6 +183,7 @@ def _save_detection(result: dict, original_name: str, lat=None, lon=None,
             location_name  = location_name,
             maps_link      = maps_link_val,
             source         = source,
+            status         = status,
             original_image_data = orig_data,
             result_image_data   = res_data,
         )
@@ -223,24 +224,23 @@ def _trigger_sms_alert(result, settings, lat, lon, location_name):
     send_sms_alert(msg, settings)
 
 
-# ── Image Detection Page ──────────────────────────────────────────────────────
+# ── Image Detection / Citizen Report Page ─────────────────────────────────────
 @detection_bp.route("/image")
 @login_required
 def image_detection():
-    from flask import current_app
-    settings = UserSettings.query.filter_by(user_id=current_user.id).first()
+    is_admin = (current_user.role == "admin")
     notification_email = ""
     email_alerts_on = False
-    if settings:
-        notification_email = settings.notification_email or ""
-        email_alerts_on = bool(settings.email_alerts)
-    # Fallback to env/config if settings not configured
-    if not notification_email:
-        notification_email = current_app.config.get("NOTIFICATION_EMAIL", "")
+    if is_admin:
+        settings = UserSettings.query.filter_by(user_id=current_user.id).first()
+        resolved = resolve_email_config(settings)
+        notification_email = resolved.get("receiver_email", "")
+        email_alerts_on = bool(settings.email_alerts) if settings else True
     return render_template(
         "detection/image_detection.html",
         notification_email=notification_email,
         email_alerts_on=email_alerts_on,
+        is_admin=is_admin,
     )
 
 
@@ -284,9 +284,12 @@ def api_detect_image():
         current_app.logger.exception("[Detection] Image inference error")
         return jsonify({"success": False, "error": str(e)}), 500
 
+    is_admin = current_user.is_authenticated and (current_user.role == "admin")
+    report_status = "approved" if is_admin else "pending"
+
     # Save to DB
     try:
-        det = _save_detection(result, filename, lat, lon, location_name, maps_link_val)
+        det = _save_detection(result, filename, lat, lon, location_name, maps_link_val, status=report_status)
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
@@ -301,26 +304,31 @@ def api_detect_image():
         current_app.logger.info("[Voice] Voice played")
         print("[Voice] Voice played")
 
-    # ── Email: use form email if typed, else fall back to settings notification_email ──
-    recipient = sanitize_email(request.form.get("email", ""))
-    # If no email was typed in form, try settings notification_email (auto-send)
-    if not recipient and settings and settings.notification_email:
-        recipient = sanitize_email(settings.notification_email)
-        current_app.logger.info(
-            "[Email] No email in form – using settings notification_email: %s", recipient
-        )
-    notif_res = trigger_notifications(det, result, settings, lat, lon, location_name, maps_link_val, recipient_email=recipient, source="image", sync=True)
-    email_status = {
-        "sent":      notif_res["email_sent"],
-        "recipient": recipient or "",
-        "message":   notif_res["email_error"] or ("Email sent to " + recipient if notif_res["email_sent"] else "No email recipient configured"),
-    }
+    if is_admin:
+        # Admin detections send email immediately using form email or active Default/Custom config
+        recipient = sanitize_email(request.form.get("email", ""))
+        if not recipient:
+            recipient = sanitize_email(resolve_email_config(settings).get("receiver_email", ""))
+        notif_res = trigger_notifications(det, result, settings, lat, lon, location_name, maps_link_val, recipient_email=recipient, source="image", sync=True)
+        email_status = {
+            "sent":      notif_res["email_sent"],
+            "recipient": recipient or "",
+            "message":   notif_res["email_error"] or ("Email sent to " + recipient if notif_res["email_sent"] else "No email recipient configured"),
+        }
+    else:
+        # Normal user uploads are saved as pending ONLY — NEVER send email immediately
+        email_status = {
+            "sent":      False,
+            "recipient": "",
+            "message":   "Report submitted as pending for Admin review.",
+        }
 
-    log_activity("image_detection", f"Condition: {result['road_condition']}, Severity: {result['severity']}")
+    log_activity("image_detection", f"Status: {report_status}, Condition: {result['road_condition']}, Severity: {result['severity']}")
 
     return jsonify({
         "success":          True,
         "detection_id":     det.id,
+        "status":           det.status,
         "original_image_url": url_for("detection.serve_upload", filename=filename),
         "result_image_url": url_for("detection.serve_result", filename=result["result_image_name"]),
         "message":          result["message"],
@@ -343,6 +351,7 @@ def api_detect_image():
 
 @detection_bp.route("/api/email/<int:det_id>", methods=["POST"])
 @login_required
+@admin_required
 def api_send_email(det_id):
     data = request.get_json(silent=True) or {}
     recipient = sanitize_email(data.get("email", ""))
@@ -430,24 +439,21 @@ def serve_upload(filename):
     return "Image not found", 404
 
 
-# ── Camera Detection Page ─────────────────────────────────────────────────────
+# ── Camera Detection Page (Admin Only) ────────────────────────────────────────
 @detection_bp.route("/camera")
 @login_required
+@admin_required
 def camera_detection():
     settings = UserSettings.query.filter_by(user_id=current_user.id).first()
-    notification_email = ""
-    if settings and settings.notification_email:
-        notification_email = settings.notification_email
-    if not notification_email:
-        from flask import current_app
-        notification_email = current_app.config.get("NOTIFICATION_EMAIL", "")
+    notification_email = resolve_email_config(settings).get("receiver_email", "")
     return render_template("detection/camera_detection.html",
                            notification_email=notification_email)
 
 
-# ── Camera Frame Inference API ────────────────────────────────────────────────
+# ── Camera Frame Inference API (Admin Only) ───────────────────────────────────
 @detection_bp.route("/api/frame", methods=["POST"])
 @login_required
+@admin_required
 def api_detect_frame():
     import base64
     import cv2
@@ -497,8 +503,8 @@ def api_detect_frame():
                 settings = UserSettings.query.filter_by(user_id=current_user.id).first()
                 # Resolve recipient: form data email OR settings notification_email
                 cam_recipient = sanitize_email(data.get("email", ""))
-                if not cam_recipient and settings and settings.notification_email:
-                    cam_recipient = sanitize_email(settings.notification_email)
+                if not cam_recipient:
+                    cam_recipient = sanitize_email(resolve_email_config(settings).get("receiver_email", ""))
                 if cam_recipient:
                     notif_res = trigger_notifications(
                         det, result, settings, lat, lon, location_name, maps_link_val,

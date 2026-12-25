@@ -45,6 +45,7 @@ class Detection(db.Model):
     # Meta
     timestamp      = db.Column(db.DateTime, default=datetime.utcnow)
     source         = db.Column(db.String(20), default="image")  # image | camera
+    status         = db.Column(db.String(20), default="approved")  # approved | pending | rejected
 
     # Relationship
     user           = db.relationship("User", back_populates="detections")
@@ -93,4 +94,5 @@ class Detection(db.Model):
             "sms_recipient":  self.sms_recipient,
             "timestamp":      self.timestamp.strftime("%Y-%m-%d %H:%M:%S") if self.timestamp else "",
             "source":         self.source,
+            "status":         self.status or "approved",
         }

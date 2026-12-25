@@ -18,15 +18,6 @@
           <input type="range" class="rg-range" id="confThresh" min="0.1" max="0.9" step="0.05"
                  value="{{ settings.conf_threshold }}" oninput="document.getElementById('confVal').textContent=parseFloat(this.value).toFixed(2);">
         </div>
-        <div class="setting-item">
-          <div class="setting-label">
-            <span>NMS Threshold</span>
-            <span class="setting-val" id="nmsVal">{{ settings.nms_threshold }}</span>
-          </div>
-          <div class="setting-desc">Non-Maximum Suppression threshold for overlapping boxes</div>
-          <input type="range" class="rg-range" id="nmsThresh" min="0.1" max="0.9" step="0.05"
-                 value="{{ settings.nms_threshold }}" oninput="document.getElementById('nmsVal').textContent=parseFloat(this.value).toFixed(2);">
-        </div>
       </div>
     </div>
   </div>
@@ -95,29 +86,60 @@
               <label for="emailToggle"></label>
             </div>
           </div>
-          <label class="form-label-sm">Notification Recipient Email</label>
-          <input type="email" id="notifEmail" class="form-input-sm" placeholder="alerts@example.com"
-                 value="{{ settings.notification_email or config.get('NOTIFICATION_EMAIL', '') }}">
-          <div class="row g-2 mt-2">
-            <div class="col-6">
-              <label class="form-label-sm">Sender Name</label>
-              <input type="text" id="smtpServer" class="form-input-sm" placeholder="RoadGuard AI"
-                     value="{{ settings.smtp_server or config.get('BREVO_SENDER_NAME', 'RoadGuard AI') }}">
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <div>
+              <div class="setting-label-main">Email Config Mode</div>
+              <div class="setting-desc">Use built-in RoadGuard AI defaults or customize sender/receiver details</div>
             </div>
-            <div class="col-6">
-              <label class="form-label-sm">Sender Email</label>
-              <input type="email" id="smtpUsername" class="form-input-sm" placeholder="your-verified-email@domain.com"
-                     value="{{ settings.smtp_username or config.get('BREVO_SENDER_EMAIL', '') }}">
+            <div class="d-flex gap-2">
+              <button type="button" class="theme-btn {% if (settings.email_mode or 'default') != 'custom' %}active{% endif %}"
+                      id="emailModeDefaultBtn" onclick="setEmailMode('default')">
+                <i class="fas fa-shield-halved me-1"></i>Default
+              </button>
+              <button type="button" class="theme-btn {% if settings.email_mode == 'custom' %}active{% endif %}"
+                      id="emailModeCustomBtn" onclick="setEmailMode('custom')">
+                <i class="fas fa-pen me-1"></i>Custom (Change)
+              </button>
             </div>
           </div>
-          <div class="row g-2 mt-2">
-            <div class="col-12">
-              <label class="form-label-sm">Automated Email Service (Brevo API) Key</label>
-              <input type="password" id="smtpPassword" class="form-input-sm" placeholder="Brevo API Key (xkeysib-...)"
-                     value="{{ settings.smtp_password or config.get('BREVO_API_KEY', '') }}">
-              <div class="setting-desc" style="font-size: 11px; margin-top: 4px;">Email notifications are delivered securely via Automated Email Service (Brevo API).</div>
+
+          <div id="defaultEmailSummary" class="p-3 rounded mb-2 {% if settings.email_mode == 'custom' %}d-none{% endif %}"
+               style="background:rgba(66,165,245,.08);border:1px solid rgba(66,165,245,.25);font-size:13px;">
+            <div><strong>Sender Name:</strong> {{ config.get('DEFAULT_SENDER_NAME', 'RoadGuard AI') }}</div>
+            <div><strong>Sender Email:</strong> {{ config.get('DEFAULT_SENDER_EMAIL', 'dineshkumardk312006@gmail.com') }}</div>
+            <div><strong>Receiving Email:</strong> {{ config.get('DEFAULT_RECEIVER_EMAIL', 'dineshkumars312006@gmail.com') }}</div>
+            <div style="color:#90a4ae;font-size:12px;margin-top:4px;">Brevo API key is loaded automatically from Render Environment (<code>BREVO_API_KEY</code>).</div>
+          </div>
+
+          <div id="customEmailFields" class="{% if (settings.email_mode or 'default') != 'custom' %}d-none{% endif %}">
+            <label class="form-label-sm">Receiving Email</label>
+            <input type="email" id="notifEmail" class="form-input-sm" placeholder="alerts@example.com"
+                   value="{{ settings.notification_email or config.get('DEFAULT_RECEIVER_EMAIL', 'dineshkumars312006@gmail.com') }}"
+                   {% if (settings.email_mode or 'default') != 'custom' %}disabled{% endif %}>
+            <div class="row g-2 mt-2">
+              <div class="col-6">
+                <label class="form-label-sm">Sender Name</label>
+                <input type="text" id="smtpServer" class="form-input-sm" placeholder="RoadGuard AI"
+                       value="{{ 'RoadGuard AI' if settings.smtp_server in (None, '', 'smtp.gmail.com') else settings.smtp_server }}"
+                       {% if (settings.email_mode or 'default') != 'custom' %}disabled{% endif %}>
+              </div>
+              <div class="col-6">
+                <label class="form-label-sm">Sender Email</label>
+                <input type="email" id="smtpUsername" class="form-input-sm" placeholder="dineshkumardk312006@gmail.com"
+                       value="{{ settings.smtp_username or config.get('DEFAULT_SENDER_EMAIL', 'dineshkumardk312006@gmail.com') }}"
+                       {% if (settings.email_mode or 'default') != 'custom' %}disabled{% endif %}>
+              </div>
             </div>
-            <input type="hidden" id="smtpPort" value="587">
+            <div class="row g-2 mt-2">
+              <div class="col-12">
+                <label class="form-label-sm">Automated Email Service (Brevo API) Key</label>
+                <input type="password" id="smtpPassword" class="form-input-sm" placeholder="Enter custom Brevo API Key (xkeysib-...)"
+                       value="{{ settings.smtp_password or '' }}"
+                       {% if (settings.email_mode or 'default') != 'custom' %}disabled{% endif %}>
+                <div class="setting-desc" style="font-size: 11px; margin-top: 4px;">Email notifications are delivered securely via Automated Email Service (Brevo API).</div>
+              </div>
+              <input type="hidden" id="smtpPort" value="587">
+            </div>
           </div>
         </div>
       </div>
@@ -184,6 +206,7 @@
 {% block extra_js %}
 <script>
 let currentTheme = '{{ settings.theme }}';
+let currentEmailMode = '{{ settings.email_mode or "default" }}';
 
 function setTheme(t) {
   currentTheme = t;
@@ -192,14 +215,28 @@ function setTheme(t) {
   document.getElementById('lightBtn').classList.toggle('active', t==='light');
 }
 
+function setEmailMode(mode) {
+  currentEmailMode = mode === 'custom' ? 'custom' : 'default';
+  const isCustom = currentEmailMode === 'custom';
+  document.getElementById('emailModeDefaultBtn').classList.toggle('active', !isCustom);
+  document.getElementById('emailModeCustomBtn').classList.toggle('active', isCustom);
+  document.getElementById('defaultEmailSummary').classList.toggle('d-none', isCustom);
+  document.getElementById('customEmailFields').classList.toggle('d-none', !isCustom);
+  ['notifEmail', 'smtpServer', 'smtpUsername', 'smtpPassword'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !isCustom;
+  });
+}
+
 async function saveSettings() {
   const payload = {
     conf_threshold:     parseFloat(document.getElementById('confThresh').value),
-    nms_threshold:      parseFloat(document.getElementById('nmsThresh').value),
+    nms_threshold:      0.45,
     theme:              currentTheme,
     language:           document.getElementById('langSelect').value,
     voice_enabled:      document.getElementById('voiceToggleSetting').checked,
     email_alerts:       document.getElementById('emailToggle').checked,
+    email_mode:         currentEmailMode,
     notification_email: document.getElementById('notifEmail').value,
     camera_index:       parseInt(document.getElementById('camIndex').value),
     camera_fps:         parseInt(document.getElementById('camFps').value),
@@ -220,9 +257,8 @@ async function saveSettings() {
 
 function resetDefaults() {
   document.getElementById('confThresh').value = 0.40;
-  document.getElementById('nmsThresh').value  = 0.45;
   document.getElementById('confVal').textContent = '0.40';
-  document.getElementById('nmsVal').textContent  = '0.45';
+  setEmailMode('default');
 }
 
 // Check db type

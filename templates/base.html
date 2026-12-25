@@ -37,6 +37,7 @@
 
   <div class="sidebar-section-label">MAIN</div>
   <ul class="sidebar-nav">
+    {% if current_user.role == 'admin' %}
     <li><a href="{{ url_for('dashboard.dashboard') }}"
            class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}">
       <i class="fas fa-gauge-high"></i><span>Dashboard</span>
@@ -50,10 +51,25 @@
       <i class="fas fa-video"></i><span>Live Camera</span>
       <span class="badge-live">LIVE</span>
     </a></li>
+    {% else %}
+    <li><a href="{{ url_for('map.road_map') }}"
+           class="nav-link {% if request.endpoint == 'map.road_map' %}active{% endif %}">
+      <i class="fas fa-map-location-dot"></i><span>Road Map</span>
+    </a></li>
+    <li><a href="{{ url_for('detection.image_detection') }}"
+           class="nav-link {% if request.endpoint == 'detection.image_detection' %}active{% endif %}">
+      <i class="fas fa-camera"></i><span>Report Road Damage</span>
+    </a></li>
+    <li><a href="{{ url_for('history.history') }}"
+           class="nav-link {% if request.endpoint == 'history.history' %}active{% endif %}">
+      <i class="fas fa-clipboard-list"></i><span>My Reports</span>
+    </a></li>
+    {% endif %}
   </ul>
 
-  <div class="sidebar-section-label">ANALYTICS</div>
+  <div class="sidebar-section-label">INFO &amp; TOOLS</div>
   <ul class="sidebar-nav">
+    {% if current_user.role == 'admin' %}
     <li><a href="{{ url_for('history.history') }}"
            class="nav-link {% if request.endpoint == 'history.history' %}active{% endif %}">
       <i class="fas fa-clock-rotate-left"></i><span>History</span>
@@ -62,6 +78,7 @@
            class="nav-link {% if request.endpoint == 'map.road_map' %}active{% endif %}">
       <i class="fas fa-map-location-dot"></i><span>Road Map</span>
     </a></li>
+    {% endif %}
     <li><a href="{{ url_for('detection.realtime_evaluation') }}"
            class="nav-link {% if request.endpoint == 'detection.realtime_evaluation' %}active{% endif %}">
       <i class="fas fa-diagram-project"></i><span>Real-Time Concept</span>
@@ -88,6 +105,7 @@
 
   <div class="sidebar-section-label">ACCOUNT</div>
   <ul class="sidebar-nav">
+    {% if current_user.role == 'admin' %}
     <li><a href="{{ url_for('settings.settings') }}"
            class="nav-link {% if request.endpoint == 'settings.settings' %}active{% endif %}">
       <i class="fas fa-sliders"></i><span>Settings</span>
@@ -96,6 +114,7 @@
            class="nav-link {% if request.endpoint == 'settings.about_developer' %}active{% endif %}">
       <i class="fas fa-code"></i><span>About Developer</span>
     </a></li>
+    {% endif %}
     <li><a href="{{ url_for('auth.logout') }}" class="nav-link nav-link-danger">
       <i class="fas fa-right-from-bracket"></i><span>Logout</span>
     </a></li>

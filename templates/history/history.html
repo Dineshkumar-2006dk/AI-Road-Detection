@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Detection History{% endblock %}
-{% block page_title %}<i class="fas fa-clock-rotate-left me-2"></i>Detection History{% endblock %}
+{% block title %}{{ 'Detection History' if is_admin else 'My Reports' }}{% endblock %}
+{% block page_title %}<i class="fas fa-{{ 'clock-rotate-left' if is_admin else 'clipboard-list' }} me-2"></i>{{ 'Detection History' if is_admin else 'My Reports' }}{% endblock %}
 
 {% block content %}
 <!-- Filters -->
@@ -80,7 +80,7 @@
           <th>Damage Types</th>
           <th>Confidence</th>
           <th>Location</th>
-          <th>Email Alert</th>
+          <th>{{ 'Status / Email' if is_admin else 'Status' }}</th>
           <th>Actions</th>
         </tr>
       </thead>
@@ -118,6 +118,7 @@
 <script>
 const RESULT_BASE = '/detect/results/';
 const UPLOAD_BASE = '/detect/uploads/';
+const IS_ADMIN    = {{ 'true' if is_admin else 'false' }};
 let currentPage = 1;
 
 async function loadHistory(page = 1) {
@@ -147,7 +148,19 @@ async function loadHistory(page = 1) {
       const dmg = (d.damage_types||[]).map(t=>`<span class="dmg-tag">${t.replace(/_/g,' ')}</span>`).join('');
       const thumb = d.result_image ? `<img src="${RESULT_BASE}${d.result_image}" class="result-thumb" onclick="showImg('${RESULT_BASE}${d.result_image}')" alt="result">` : '<span class="no-img"><i class="fas fa-image"></i></span>';
       const mapsLink = d.maps_link ? `<a href="${d.maps_link}" target="_blank" style="color:#42a5f5;font-size:12px;"><i class="fas fa-map-pin me-1"></i>Map</a>` : '<span style="color:#455a64;">No GPS</span>';
-      const emailStatus = d.email_sent ? '<span style="color:#66bb6a;font-size:12px;">Sent</span>' : '<span style="color:#78909c;font-size:12px;">Not sent</span>';
+      const st = (d.status || 'approved').toLowerCase();
+      const stCfg = {
+        approved: { bg: '#28a74520', color: '#66bb6a', label: 'Approved' },
+        pending:  { bg: '#ffa72620', color: '#ffa726', label: 'Pending' },
+        rejected: { bg: '#dc354520', color: '#ef5350', label: 'Rejected' },
+      }[st] || { bg: '#6c757d20', color: '#b0bec5', label: st };
+      const statusBadge = `<span class="cond-chip" style="background:${stCfg.bg};color:${stCfg.color};border:1px solid ${stCfg.color}40;">${stCfg.label}</span>`;
+      const emailSub = IS_ADMIN
+        ? `<div style="font-size:11px;margin-top:3px;color:${d.email_sent ? '#66bb6a' : '#78909c'};">${d.email_sent ? 'Email Sent' : 'Not sent'}</div>`
+        : '';
+      const deleteBtn = IS_ADMIN
+        ? `<button class="btn-tbl-action danger" onclick="deleteDetection(${d.id})" title="Delete"><i class="fas fa-trash"></i></button>`
+        : '';
       return `<tr>
         <td><span style="color:#546e7a;">#${d.id}</span></td>
         <td style="white-space:nowrap;color:#b0bec5;font-size:13px;">${d.timestamp}</td>
@@ -157,11 +170,11 @@ async function loadHistory(page = 1) {
         <td><div class="dmg-tags">${dmg||'<span style="color:#455a64;">None</span>'}</div></td>
         <td><div class="conf-bar-mini"><div style="width:${d.avg_confidence}%;background:${condColor};height:100%;border-radius:3px;"></div></div><span style="font-size:12px;color:#b0bec5;">${d.avg_confidence}%</span></td>
         <td>${mapsLink}</td>
-        <td>${emailStatus}</td>
+        <td>${statusBadge}${emailSub}</td>
         <td>
           <div class="d-flex gap-1">
             <a href="/history/api/export/pdf/${d.id}" download class="btn-tbl-action" title="PDF"><i class="fas fa-file-pdf"></i></a>
-            <button class="btn-tbl-action danger" onclick="deleteDetection(${d.id})" title="Delete"><i class="fas fa-trash"></i></button>
+            ${deleteBtn}
           </div>
         </td>
       </tr>`;

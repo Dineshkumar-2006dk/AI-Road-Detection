@@ -11,16 +11,11 @@ map_bp = Blueprint("map", __name__, url_prefix="/map")
 @map_bp.route("/")
 @login_required
 def road_map():
-    if current_user.role == "admin":
-        detections = Detection.query.filter(
-            Detection.latitude.isnot(None),
-            Detection.longitude.isnot(None)
-        ).all()
-    else:
-        detections = Detection.query.filter_by(user_id=current_user.id).filter(
-            Detection.latitude.isnot(None),
-            Detection.longitude.isnot(None)
-        ).all()
+    detections = Detection.query.filter(
+        (Detection.status == "approved") | (Detection.status.is_(None)),
+        Detection.latitude.isnot(None),
+        Detection.longitude.isnot(None),
+    ).all()
 
     map_html = build_folium_map(detections)
     return render_template("map/map.html", map_html=map_html,

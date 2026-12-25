@@ -10,28 +10,29 @@ from flask_login import login_required, current_user
 from sqlalchemy import func
 from extensions import db
 from models.detection import Detection
+from utils.security import admin_required
 
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/dashboard")
 
 
 @dashboard_bp.route("/")
 @login_required
+@admin_required
 def dashboard():
     return render_template("dashboard/dashboard.html")
 
 
 @dashboard_bp.route("/api/stats")
 @login_required
+@admin_required
 def api_stats():
-    """Return all dashboard stats as JSON for Chart.js."""
+    """Return all dashboard stats as JSON for Chart.js (approved reports only)."""
     today = datetime.utcnow().date()
-    is_admin = current_user.role == "admin"
 
     def base_query():
-        q = Detection.query
-        if not is_admin:
-            q = q.filter_by(user_id=current_user.id)
-        return q
+        return Detection.query.filter(
+            (Detection.status == "approved") | (Detection.status.is_(None))
+        )
 
     # ── Totals ───────────────────────────────────────────────────────────────
     total_detections = base_query().count()

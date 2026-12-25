@@ -26,7 +26,7 @@ def _user_detections():
 @history_bp.route("/")
 @login_required
 def history():
-    return render_template("history/history.html")
+    return render_template("history/history.html", is_admin=(current_user.role == "admin"))
 
 
 @history_bp.route("/api/list")
@@ -65,6 +65,7 @@ def api_list():
 
 @history_bp.route("/api/delete/<int:det_id>", methods=["DELETE"])
 @login_required
+@admin_required
 def api_delete(det_id):
     det = _user_detections().filter_by(id=det_id).first_or_404()
     db.session.delete(det)

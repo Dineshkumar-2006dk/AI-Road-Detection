@@ -10,6 +10,42 @@ from datetime             import datetime
 from flask                import current_app
 
 
+def resolve_email_config(user_settings=None) -> dict:
+    """Resolve active Brevo credentials and receiver based on Default vs Custom mode."""
+    cfg = current_app.config
+    default_name     = cfg.get("DEFAULT_SENDER_NAME", "RoadGuard AI")
+    default_sender   = cfg.get("DEFAULT_SENDER_EMAIL", "dineshkumardk312006@gmail.com")
+    default_receiver = cfg.get("DEFAULT_RECEIVER_EMAIL", "dineshkumars312006@gmail.com")
+    default_key      = cfg.get("DEFAULT_BREVO_API_KEY") or os.environ.get("BREVO_API_KEY", "")
+
+    def _get(obj, attr):
+        if not obj:
+            return None
+        v = obj.get(attr) if isinstance(obj, dict) else getattr(obj, attr, None)
+        return str(v).strip() if (v is not None and str(v).strip() != "") else None
+
+    mode = (_get(user_settings, "email_mode") or "default").lower()
+    if mode == "custom" and user_settings:
+        s_name = _get(user_settings, "smtp_server")
+        if not s_name or s_name == "smtp.gmail.com":
+            s_name = default_name
+        return {
+            "mode":           "custom",
+            "sender_name":    s_name,
+            "sender_email":   _get(user_settings, "smtp_username") or default_sender,
+            "brevo_api_key":  _get(user_settings, "smtp_password") or default_key,
+            "receiver_email": _get(user_settings, "notification_email") or default_receiver,
+        }
+
+    return {
+        "mode":           "default",
+        "sender_name":    default_name,
+        "sender_email":   default_sender,
+        "brevo_api_key":  default_key,
+        "receiver_email": default_receiver,
+    }
+
+
 def send_detection_report(
     recipient_email: str,
     detection_data:  dict,
@@ -30,29 +66,18 @@ def send_detection_report(
     -------
     {"success": bool, "message": str}
     """
-    cfg = current_app.config
-
-    brevo_api_key = cfg.get("BREVO_API_KEY") or cfg.get("SMTP_PASSWORD") or ""
-    sender_email  = cfg.get("BREVO_SENDER_EMAIL") or cfg.get("SMTP_USERNAME") or ""
-    sender_name   = cfg.get("BREVO_SENDER_NAME") or cfg.get("SMTP_SERVER") or "RoadGuard AI"
-
-    if user_settings:
-        def get_val(obj, attr, default=None):
-            if isinstance(obj, dict):
-                v = obj.get(attr)
-            else:
-                v = getattr(obj, attr, None)
-            return v if (v is not None and str(v).strip() != "") else default
-
-        sender_name   = get_val(user_settings, "smtp_server", sender_name)
-        sender_email  = get_val(user_settings, "smtp_username", sender_email)
-        brevo_api_key = get_val(user_settings, "smtp_password", brevo_api_key)
+    resolved = resolve_email_config(user_settings)
+    brevo_api_key = resolved["brevo_api_key"]
+    sender_email  = resolved["sender_email"]
+    sender_name   = resolved["sender_name"]
+    if not recipient_email:
+        recipient_email = resolved["receiver_email"]
 
     # Validate Brevo config
     if not brevo_api_key or brevo_api_key in ("your_app_password_here", "") or not sender_email or sender_email in ("your_email@gmail.com", ""):
         return {
             "success": False,
-            "message": "Brevo HTTP API not configured. Please set your Brevo API Key and Sender Email in the Settings page or Render environment variables."
+            "message": "Brevo HTTP API not configured. Please set BREVO_API_KEY in environment variables or use Custom mode in Settings."
         }
 
     now       = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

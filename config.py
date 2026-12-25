@@ -63,17 +63,21 @@ class Config:
 
     # ──────────────────────────────────────────────────────────
     # ──────────────────────────────────────────────────────────
-    #  Email / Brevo HTTP API (Port 443 HTTPS on Render)
-    # ──────────────────────────────────────────────────────────
-    BREVO_API_KEY      = os.environ.get("BREVO_API_KEY",      os.environ.get("SMTP_PASSWORD", ""))
-    BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", os.environ.get("SMTP_USERNAME", ""))
-    BREVO_SENDER_NAME  = os.environ.get("BREVO_SENDER_NAME",  os.environ.get("SMTP_SERVER", "RoadGuard AI"))
-    NOTIFICATION_EMAIL = os.environ.get("NOTIFICATION_EMAIL", "")
+    # ── Email / Brevo HTTP API (Port 443 HTTPS on Render) ──────────────────────
+    DEFAULT_SENDER_NAME    = "RoadGuard AI"
+    DEFAULT_SENDER_EMAIL   = "dineshkumardk312006@gmail.com"
+    DEFAULT_RECEIVER_EMAIL = "dineshkumars312006@gmail.com"
+    DEFAULT_BREVO_API_KEY  = os.environ.get("BREVO_API_KEY", "")
 
-    SMTP_SERVER   = BREVO_SENDER_NAME or os.environ.get("SMTP_SERVER", "RoadGuard AI")
+    BREVO_API_KEY      = DEFAULT_BREVO_API_KEY or os.environ.get("SMTP_PASSWORD", "")
+    BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", os.environ.get("SMTP_USERNAME", "")) or DEFAULT_SENDER_EMAIL
+    BREVO_SENDER_NAME  = os.environ.get("BREVO_SENDER_NAME",  os.environ.get("SMTP_SERVER", "")) or DEFAULT_SENDER_NAME
+    NOTIFICATION_EMAIL = os.environ.get("NOTIFICATION_EMAIL", "") or DEFAULT_RECEIVER_EMAIL
+
+    SMTP_SERVER   = BREVO_SENDER_NAME
     SMTP_PORT     = int(os.environ.get("SMTP_PORT", 587))
-    SMTP_USERNAME = BREVO_SENDER_EMAIL or os.environ.get("SMTP_USERNAME", "")
-    SMTP_PASSWORD = BREVO_API_KEY or os.environ.get("SMTP_PASSWORD", "")
+    SMTP_USERNAME = BREVO_SENDER_EMAIL
+    SMTP_PASSWORD = BREVO_API_KEY
     SMTP_FROM     = os.environ.get("SMTP_FROM", f"RoadGuard AI <{SMTP_USERNAME}>" if SMTP_USERNAME else "RoadGuard AI")
 
     # ──────────────────────────────────────────────────────────

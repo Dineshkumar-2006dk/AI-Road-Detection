@@ -201,9 +201,10 @@ async function runDetection() {
   const formData = new FormData();
   formData.append('image', selectedFile);
 
-  const lat   = document.getElementById('latInput').value.trim();
-  const lon   = document.getElementById('lonInput').value.trim();
-  const email = document.getElementById('emailInput').value.trim();
+  const lat     = document.getElementById('latInput').value.trim();
+  const lon     = document.getElementById('lonInput').value.trim();
+  const emailEl = document.getElementById('emailInput');
+  const email   = emailEl ? emailEl.value.trim() : '';
   if (lat && lon) { formData.append('latitude', lat); formData.append('longitude', lon); }
   if (email)      formData.append('email', email);
 
@@ -241,8 +242,10 @@ async function runDetection() {
       playVoiceAlert(data.road_condition.toLowerCase());
     }
 
-    // Email toast
-    if (data.email) {
+    // Email / Pending report toast
+    if (data.status === 'pending') {
+      showToast('Report submitted! Waiting for Admin approval.', 'info', 5000);
+    } else if (data.email) {
       if (data.email.sent)
         showToast(`✅ Email report sent to ${data.email.recipient || 'recipient'}!`, 'success', 5000);
       else if (data.email.message && !data.email.message.includes('No email recipient'))

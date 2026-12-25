@@ -17,10 +17,14 @@ from utils.security import sanitize_string, sanitize_email, log_activity
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 
+def _post_login_url(user):
+    return url_for("dashboard.dashboard") if user.role == "admin" else url_for("map.road_map")
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for("dashboard.dashboard"))
+        return redirect(_post_login_url(current_user))
 
     if request.method == "POST":
         email    = sanitize_email(request.form.get("email", ""))
@@ -40,7 +44,7 @@ def login():
             log_activity("login", f"User {user.username} logged in")
             next_page = request.args.get("next")
             flash(f"Welcome back, {user.username}! 👋", "success")
-            return redirect(next_page or url_for("dashboard.dashboard"))
+            return redirect(next_page or _post_login_url(user))
         else:
             flash("Invalid email or password.", "danger")
 
@@ -50,7 +54,7 @@ def login():
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
     if current_user.is_authenticated:
-        return redirect(url_for("dashboard.dashboard"))
+        return redirect(_post_login_url(current_user))
 
     if request.method == "POST":
         username  = sanitize_string(request.form.get("username", ""), 80)
