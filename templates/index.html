@@ -121,8 +121,8 @@
           </a>
         </div>
         <div class="hero-stats">
-          <div class="hero-stat"><div class="hero-stat-number">11+</div><div class="hero-stat-label">Damage Classes</div></div>
-          <div class="hero-stat"><div class="hero-stat-number">95%+</div><div class="hero-stat-label">Target Accuracy</div></div>
+          <div class="hero-stat"><div class="hero-stat-number">4</div><div class="hero-stat-label">Core AI Classes</div></div>
+          <div class="hero-stat"><div class="hero-stat-number">YOLOv8</div><div class="hero-stat-label">Detection Model</div></div>
           <div class="hero-stat"><div class="hero-stat-number">Real-Time</div><div class="hero-stat-label">Detection Speed</div></div>
         </div>
       </div>
@@ -144,7 +144,7 @@
             <span style="color:#42a5f5;font-size:13px;font-weight:600;">87%</span>
           </div>
           <div class="demo-confidence">
-            <span style="color:#e0e0e0;font-size:13px;min-width:120px;">Surface Damage</span>
+            <span style="color:#e0e0e0;font-size:13px;min-width:120px;">Road Crack</span>
             <div class="demo-bar"><div class="demo-fill" style="width:62%;animation:none;"></div></div>
             <span style="color:#ffa726;font-size:13px;font-weight:600;">62%</span>
           </div>
@@ -173,21 +173,17 @@
     </div>
     <div class="row g-4">
       {% set features = [
-        ("fa-magnifying-glass-chart","Road Detection","Automatically detect and classify road conditions using advanced computer vision."),
-        ("fa-circle-exclamation","Pothole Detection","Identify potholes with precise bounding boxes and confidence scores."),
-        ("fa-grip-lines","Crack Detection","Detect longitudinal, transverse, and alligator cracks separately."),
-        ("fa-road","Surface Damage","Analyze surface texture and identify deterioration patterns."),
-        ("fa-triangle-exclamation","Road Failure","Detect road edge failures and depressions before they worsen."),
-        ("fa-location-dot","GPS Tracking","Auto-capture GPS coordinates and generate Google Maps links."),
-        ("fa-volume-high","Voice Alert","Instant multilingual voice alerts in English and Tamil."),
-        ("fa-envelope","Email Reporting","Send detailed PDF reports with images via SMTP email."),
-        ("fa-clock-rotate-left","History","Full searchable history with export to CSV, Excel, and PDF."),
-        ("fa-chart-bar","Statistics","Interactive dashboards with Chart.js pie, bar, and line charts."),
-        ("fa-brain","AI Analytics","Deep learning-powered analytics and trend detection."),
-        ("fa-gauge","Severity Prediction","Classify damage as Low, Medium, High, or Critical severity."),
+        ("fa-magnifying-glass-chart","Road Damage Detection","Detects Potholes, Road Cracks, Road Depressions, and Normal Roads from photos or live webcam using YOLOv8."),
+        ("fa-gauge","Severity Level Prediction","Classifies damage as Low, Medium, High, or Critical based on damage size and count."),
+        ("fa-location-dot","Automatic GPS Location","Captures latitude, longitude, and address automatically via browser GPS."),
+        ("fa-map-location-dot","Interactive Road Map","Shows detected road damage on a map with Street/Satellite toggle and embedded Google Maps view."),
+        ("fa-envelope","Email Alert & Reporting","Sends road damage reports via Automated Email Service (Brevo API) with photo, severity, and GPS location."),
+        ("fa-file-pdf","PDF Report Download","Generates a downloadable PDF report with image proof, severity, and location details."),
+        ("fa-chart-bar","Dashboard & Detection History","Displays road condition charts, search/filter history, and CSV/Excel export."),
+        ("fa-volume-high","Voice Alert (English & Tamil)","Plays instant audio alerts in English and Tamil when damage is detected."),
       ] %}
       {% for icon, title, desc in features %}
-      <div class="col-md-6 col-lg-4">
+      <div class="col-md-6 col-lg-3">
         <div class="feat-card">
           <div class="feat-icon"><i class="fas {{ icon }}" style="color:#42a5f5;"></i></div>
           <div class="feat-title">{{ title }}</div>

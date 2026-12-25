@@ -5,31 +5,17 @@
 {% block content %}
 <div class="row g-4">
   {% set feats = [
-    ("fa-magnifying-glass-chart","Road Detection","Automatically detect and classify road conditions — Good, Moderate, Poor, or Critical — using deep learning computer vision models trained on real road datasets.","#1565c0"),
-    ("fa-circle-exclamation","Pothole Detection","Precise pothole localization with bounding boxes, confidence scores, and size estimation. Potholes are classified by severity based on area and depth.","#c62828"),
-    ("fa-grip-lines","Crack Detection","Detect 4 types of cracks: Longitudinal, Transverse, Alligator (fatigue), and general surface cracks. Each has an independent confidence score.","#0277bd"),
-    ("fa-road","Surface Damage","Analyze road surface texture, identify deteriorating patches, loose gravel, and road depressions before they become serious hazards.","#2e7d32"),
-    ("fa-triangle-exclamation","Road Edge Failure","Detect road edge failures, crumbling shoulders, and road depressions that pose danger to vehicles, especially in rural areas.","#e65100"),
-    ("fa-location-dot","GPS Tracking","Automatic GPS capture via browser geolocation API. Every detection is tagged with latitude, longitude, timestamp, address, and a Google Maps link.","#6a1b9a"),
-    ("fa-volume-high","Voice Alert","Instant voice alerts in English and Tamil using pyttsx3 (offline TTS). Alerts include: 'Pothole detected', 'Reduce speed', 'Severe road damage'.","#00695c"),
-    ("fa-envelope","Email Reporting","Send full HTML reports with embedded detection images via SMTP. Report includes damage type, severity, GPS coordinates, and prediction time.","#1565c0"),
-    ("fa-clock-rotate-left","Detection History","Every detection is stored in SQLite with full metadata. Search, filter by condition/severity, delete, and export to CSV or Excel.","#4527a0"),
-    ("fa-chart-bar","Statistics Dashboard","Interactive Chart.js dashboards: detection trends, road condition distribution, damage type frequency, severity breakdown.","#0277bd"),
-    ("fa-brain","AI Analytics","YOLOv8 deep learning model with multi-class detection, data augmentation, and balanced dataset training. Targets 95%+ accuracy.","#ad1457"),
-    ("fa-gauge","Severity Prediction","Automatic severity scoring (Low/Medium/High/Critical) based on damage class weight, confidence, bounding box area, and damage count.","#e65100"),
-    ("fa-map","Interactive Map","Folium-powered interactive map with color-coded markers for all GPS-tagged detections. Click markers for full detection details.","#00695c"),
-    ("fa-user-shield","Admin Panel","Full admin panel with user management, detection history, audit logs, model information, and system-wide statistics.","#4527a0"),
-    ("fa-cubes","Real-Time Evaluation","Interactive 3D simulation demonstrating active vehicle steering, lag-free road anomaly avoidance, smart pole laser scanning, and bilingual audio warnings.","#00ffcc"),
-    ("fa-moon","Dark / Light Mode","Toggle between professional dark glassmorphism mode and clean light mode. Theme preference is saved per user.","#1565c0"),
-    ("fa-file-pdf","PDF Reports","Generate professional PDF reports with ReportLab for individual detections including charts, images, and location data.","#c62828"),
-    ("fa-microphone","Voice Commands","Control live webcams hands-free with real-time Speech-to-Text (STT) browser recognition. Support for English and Tamil commands.","#ffc107"),
-    ("fa-mobile-screen-button","Camera Selector","Switch live streaming inputs dynamically between built-in webcams, external USB inputs, and phone link devices.","#42a5f5"),
-    ("fa-ruler-vertical","Depth & Volume Estimation","Perform contour-area calculations to estimate physical pothole depth (cm) and calculate required asphalt patch volumes (liters).","#ffa726"),
-    ("fa-gauge-high","Road Quality Grading","Auto-grade streets ('A' through 'F') and calculate road health scores based on anomaly density and damage weights.","#e91e63"),
-    ("fa-fire","Damage Heatmaps","Visualize damage cluster patterns across regions using thermal density heatmap overlays on leaflet maps.","#ff5722"),
+    ("fa-magnifying-glass-chart","Road Damage Detection","Detects Potholes, Road Cracks, Road Depressions, and Normal Roads from photos or live webcam using YOLOv8.","#1565c0"),
+    ("fa-gauge","Severity Level Prediction","Classifies damage as Low, Medium, High, or Critical based on damage size and count.","#e65100"),
+    ("fa-location-dot","Automatic GPS Location","Captures latitude, longitude, and address automatically via browser GPS.","#6a1b9a"),
+    ("fa-map-location-dot","Interactive Road Map","Shows detected road damage on a map with Street/Satellite toggle and embedded Google Maps view.","#00695c"),
+    ("fa-envelope","Email Alert & Reporting","Sends road damage reports via Automated Email Service (Brevo API) with photo, severity, and GPS location.","#0277bd"),
+    ("fa-file-pdf","PDF Report Download","Generates a downloadable PDF report with image proof, severity, and location details.","#c62828"),
+    ("fa-chart-bar","Dashboard & Detection History","Displays road condition charts, search/filter history, and CSV/Excel export.","#4527a0"),
+    ("fa-volume-high","Voice Alert (English & Tamil)","Plays instant audio alerts in English and Tamil when damage is detected.","#2e7d32"),
   ] %}
   {% for icon, title, desc, color in feats %}
-  <div class="col-md-6 col-xl-4">
+  <div class="col-md-6 col-xl-3">
     <div class="feat-detail-card" style="--feat-color:{{ color }};">
       <div class="feat-detail-icon"><i class="fas {{ icon }}"></i></div>
       <h5 class="feat-detail-title">{{ title }}</h5>
@@ -41,20 +27,17 @@
 
 <!-- Damage Classes -->
 <div class="rg-card mt-5">
-  <div class="rg-card-header"><i class="fas fa-tags me-2"></i>AI Detection Classes</div>
+  <div class="rg-card-header"><i class="fas fa-tags me-2"></i>AI Detection Classes (4 Core Classes)</div>
   <div class="rg-card-body">
     <div class="row g-3">
       {% set classes = [
-        ("Pothole","#f44336"),("Crack","#ff9800"),("Longitudinal Crack","#ff5722"),
-        ("Transverse Crack","#e91e63"),("Alligator Crack","#9c27b0"),
-        ("Surface Damage","#2196f3"),("Road Edge Failure","#00bcd4"),
-        ("Road Depression","#009688"),("Patch Failure","#4caf50"),
-        ("Water Logging","#03a9f4"),("Loose Gravel","#8bc34a"),
-        ("Normal Road","#66bb6a"),("Shadow","#607d8b"),
-        ("Manhole Cover","#78909c"),("Speed Breaker","#ffc107"),("Road Marking","#ffeb3b"),
+        ("Pothole","#f44336"),
+        ("Road Crack","#ff9800"),
+        ("Road Depression / Surface Damage","#9c27b0"),
+        ("Normal Road","#66bb6a"),
       ] %}
       {% for cls, color in classes %}
-      <div class="col-6 col-md-4 col-lg-3">
+      <div class="col-6 col-md-3">
         <div class="class-chip" style="border-color:{{ color }}40;background:{{ color }}10;">
           <div style="width:10px;height:10px;border-radius:50%;background:{{ color }};flex-shrink:0;"></div>
           <span style="color:#e0e0e0;font-size:13px;">{{ cls }}</span>

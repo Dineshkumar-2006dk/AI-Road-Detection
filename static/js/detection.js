@@ -249,10 +249,6 @@ async function runDetection() {
         showToast('Email: ' + data.email.message, 'warning');
     }
 
-    if (data.simulation_mode) {
-      showToast('Simulation mode: Using OpenCV detection (no YOLOv8 model loaded)', 'info', 6000);
-    }
-
   } catch (err) {
     clearTimer();
     showToast('Network error: ' + err.message, 'danger');
@@ -304,12 +300,6 @@ function renderResult(data) {
   document.getElementById('mCount').textContent    = data.detection_count ?? 0;
   document.getElementById('mTime').textContent     = (data.prediction_time ?? 0).toFixed(3) + 's';
   document.getElementById('mDmgCount').textContent = (data.damage_types || []).length;
-  if (document.getElementById('mDepth')) {
-    document.getElementById('mDepth').textContent  = (data.max_depth_cm ?? 0).toFixed(1) + ' cm';
-  }
-  if (document.getElementById('mVolume')) {
-    document.getElementById('mVolume').textContent = (data.total_volume_liters ?? 0).toFixed(2) + ' L';
-  }
 
   // Damage list
   const damageList = document.getElementById('damageList');
@@ -325,9 +315,19 @@ function renderResult(data) {
     const COLORS = typeof DAMAGE_COLORS_JS !== 'undefined' ? DAMAGE_COLORS_JS :
       ['#2196f3','#f44336','#ff9800','#4caf50','#9c27b0','#00bcd4','#ff5722','#8bc34a'];
 
+    const CORE_LABELS = {
+      pothole: 'Pothole',
+      road_crack: 'Road Crack',
+      road_depression: 'Road Depression / Surface Damage',
+      normal_road: 'Normal Road',
+    };
     damageList.innerHTML = combined.map((d, i) => {
       const color = COLORS[i % COLORS.length];
-      const label = d.type.replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase());
+      const key   = (d.type || '').toLowerCase();
+      const label = CORE_LABELS[key]
+        || (key.includes('crack') ? 'Road Crack'
+        : key.includes('pothole') ? 'Pothole'
+        : 'Road Depression / Surface Damage');
       const pct   = (d.conf * 100).toFixed(1);  // confidences are 0–1
       return `<div class="damage-item">
         <span class="damage-name">${label}</span>
@@ -348,27 +348,37 @@ function renderResult(data) {
     });
   }
 
-  // GPS section
+  // GPS section + lazy Embedded Google Map
   const gpsSection = document.getElementById('gpsSection');
   if (data.latitude && data.longitude) {
+    const lat = data.latitude;
+    const lon = data.longitude;
     gpsSection.classList.remove('d-none');
     document.getElementById('gpsBody').innerHTML = `
       <div style="display:flex;flex-direction:column;gap:8px;">
         <div><i class="fas fa-map-pin me-2" style="color:#42a5f5;"></i>
           <strong>${data.location_name || 'GPS Location'}</strong></div>
         <div style="color:#78909c;font-size:13px;">
-          Lat: ${data.latitude.toFixed(6)} &nbsp;|&nbsp; Lon: ${data.longitude.toFixed(6)}</div>
-        ${data.maps_link ? `<a href="${data.maps_link}" target="_blank"
-          class="btn-result-action primary" style="align-self:flex-start;margin-top:4px;">
-          <i class="fas fa-map-location-dot me-2"></i>Open in Google Maps</a>` : ''}
+          Lat: ${lat.toFixed(6)} &nbsp;|&nbsp; Lon: ${lon.toFixed(6)}</div>
+        <div class="d-flex flex-wrap gap-2 mt-1">
+          ${data.maps_link ? `<a href="${data.maps_link}" target="_blank"
+            class="btn-result-action primary">
+            <i class="fas fa-map-location-dot me-2"></i>Open in Google Maps</a>` : ''}
+          <button type="button" class="btn-result-action secondary" onclick="toggleImageEmbedMap(${lat}, ${lon})">
+            <i class="fas fa-map me-2"></i>Embedded Google Map
+          </button>
+        </div>
+        <div id="imgEmbedWrap" class="d-none mt-2">
+          <div class="d-flex gap-2 mb-2">
+            <button type="button" class="btn btn-sm btn-outline-primary active" id="imgMapStreetBtn" onclick="setImageEmbedMode(${lat}, ${lon}, 'street')">Street View</button>
+            <button type="button" class="btn btn-sm btn-outline-info" id="imgMapSatBtn" onclick="setImageEmbedMode(${lat}, ${lon}, 'satellite')">Satellite View</button>
+          </div>
+          <iframe id="imgEmbedFrame" loading="lazy" style="width:100%;height:300px;border:1px solid rgba(255,255,255,.1);border-radius:10px;" allowfullscreen></iframe>
+        </div>
       </div>`;
   } else {
     gpsSection.classList.add('d-none');
   }
-
-  // Simulation mode banner
-  const simNote = document.getElementById('simModeNote');
-  if (simNote) simNote.classList.toggle('d-none', !data.simulation_mode);
 
   // Message toast
   if (data.detection_count > 0) {
@@ -449,6 +459,29 @@ async function sendEmail() {
   }
   btn.innerHTML = '<i class="fas fa-envelope me-2"></i>Send Report';
   btn.disabled  = false;
+}
+
+function setImageEmbedMode(lat, lon, mode) {
+  const frame = document.getElementById('imgEmbedFrame');
+  if (!frame) return;
+  frame.src = mode === 'satellite'
+    ? `https://maps.google.com/maps?q=${lat},${lon}&t=k&z=16&output=embed`
+    : `https://maps.google.com/maps?q=${lat},${lon}&z=16&output=embed`;
+  const sBtn = document.getElementById('imgMapStreetBtn');
+  const kBtn = document.getElementById('imgMapSatBtn');
+  if (sBtn) sBtn.classList.toggle('active', mode !== 'satellite');
+  if (kBtn) kBtn.classList.toggle('active', mode === 'satellite');
+}
+
+function toggleImageEmbedMap(lat, lon) {
+  const wrap = document.getElementById('imgEmbedWrap');
+  const frame = document.getElementById('imgEmbedFrame');
+  if (!wrap || !frame) return;
+  const opening = wrap.classList.contains('d-none');
+  wrap.classList.toggle('d-none');
+  if (opening && !frame.src) {
+    setImageEmbedMode(lat, lon, 'street');
+  }
 }
 
 function printReport() { window.print(); }

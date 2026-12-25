@@ -8,6 +8,7 @@ condition (Good / Moderate / Poor / Critical) based on detections.
 # ── Damage weight table ──────────────────────────────────────────────────────
 DAMAGE_WEIGHTS = {
     "pothole":            1.0,
+    "road_crack":         0.70,
     "alligator_crack":    0.90,
     "road_depression":    0.85,
     "patch_failure":      0.80,

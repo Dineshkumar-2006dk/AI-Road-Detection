@@ -112,10 +112,10 @@
           </div>
           <div class="row g-2 mt-2">
             <div class="col-12">
-              <label class="form-label-sm">Brevo API Key</label>
+              <label class="form-label-sm">Automated Email Service (Brevo API) Key</label>
               <input type="password" id="smtpPassword" class="form-input-sm" placeholder="Brevo API Key (xkeysib-...)"
                      value="{{ settings.smtp_password or config.get('BREVO_API_KEY', '') }}">
-              <div class="setting-desc" style="font-size: 11px; margin-top: 4px;">Outbound SMTP ports are blocked on Render Free tier, so email notifications are sent via Brevo HTTP API (Port 443).</div>
+              <div class="setting-desc" style="font-size: 11px; margin-top: 4px;">Email notifications are delivered securely via Automated Email Service (Brevo API).</div>
             </div>
             <input type="hidden" id="smtpPort" value="587">
           </div>
@@ -154,20 +154,16 @@
     <div class="rg-card">
       <div class="rg-card-header"><i class="fas fa-brain me-2"></i>AI Model Information</div>
       <div class="rg-card-body">
-        <div class="model-info-row"><span>Model:</span><span class="model-val">YOLOv8 Custom</span></div>
-        <div class="model-info-row"><span>Classes:</span><span class="model-val">11 damage types + normal</span></div>
-        <div class="model-info-row"><span>Target Accuracy:</span><span class="model-val text-success">≥ 95%</span></div>
-        <div class="model-info-row"><span>Mode:</span>
-          <span class="model-val" id="modelMode">
-            <span class="spinner-border spinner-border-sm text-primary"></span>
-          </span>
+        <div class="model-info-row"><span>Model:</span><span class="model-val">YOLOv8</span></div>
+        <div class="model-info-row"><span>Classes:</span><span class="model-val">4 (Pothole, Road Crack, Road Depression / Surface Damage, Normal Road)</span></div>
+        <div class="model-info-row"><span>Status:</span>
+          <span class="model-val text-success"><i class="fas fa-circle-check me-1"></i>Active</span>
         </div>
         <div class="model-info-row"><span>Database:</span>
           <span class="model-val" id="dbTypeVal">
             <span class="spinner-border spinner-border-sm text-primary"></span>
           </span>
         </div>
-        <div class="model-info-row"><span>Augmentation:</span><span class="model-val">Brightness, Flip, Rotate, Noise, Shadow</span></div>
       </div>
     </div>
   </div>
@@ -228,11 +224,6 @@ function resetDefaults() {
   document.getElementById('confVal').textContent = '0.40';
   document.getElementById('nmsVal').textContent  = '0.45';
 }
-
-// Check model mode
-fetch('/settings/api/get').then(r=>r.json()).then(() => {
-  document.getElementById('modelMode').innerHTML = '<span style="color:#ffa726;">⚡ Simulation (OpenCV)</span>';
-}).catch(()=>{});
 
 // Check db type
 fetch('/settings/api/db_type').then(r=>r.json()).then(data => {

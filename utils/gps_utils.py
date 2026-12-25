@@ -75,10 +75,10 @@ def build_folium_map(detections: list) -> str:
         show=False,
     ).add_to(fmap)
 
-    # Default Street Map layer (free OpenStreetMap, no API key required)
+    # Default Street View layer (free OpenStreetMap, no API key required)
     folium.TileLayer(
         tiles="OpenStreetMap",
-        name="Street Map (OpenStreetMap)",
+        name="Street View",
         overlay=False,
         control=True,
         show=True,
@@ -107,8 +107,12 @@ def build_folium_map(detections: list) -> str:
           <b>Confidence:</b>{det.avg_confidence*100:.1f}%<br>
           <b>Time:</b>      {det.timestamp.strftime('%Y-%m-%d %H:%M') if det.timestamp else 'N/A'}<br>
           <b>Location:</b>  {det.location_name or f"{det.latitude:.4f}, {det.longitude:.4f}"}<br>
-          <a href="{det.maps_link or '#'}" target="_blank"
-             style="color:#2196F3;">Open in Google Maps ↗</a>
+          <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="{det.maps_link or '#'}" target="_blank"
+               style="color:#2196F3;">Open in Google Maps ↗</a>
+            <a href="#" onclick="if(window.parent&&window.parent.openEmbeddedGoogleMap){{window.parent.openEmbeddedGoogleMap({det.latitude},{det.longitude});}}return false;"
+               style="color:#00897b;font-weight:bold;">Embedded Map</a>
+          </div>
         </div>
         """
 

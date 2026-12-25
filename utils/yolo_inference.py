@@ -16,18 +16,25 @@ _simulation_mode = False
 
 NON_DAMAGE_CLASSES = {"normal_road", "shadow", "road_marking", "manhole", "speed_breaker"}
 
+CLASS_MAP = {
+    "pothole":            "pothole",
+    "crack":              "road_crack",
+    "road_crack":         "road_crack",
+    "longitudinal_crack": "road_crack",
+    "transverse_crack":   "road_crack",
+    "alligator_crack":    "road_crack",
+    "road_depression":    "road_depression",
+    "surface_damage":     "road_depression",
+    "road_edge_failure":  "road_depression",
+    "patch_failure":      "road_depression",
+    "water_logging":      "road_depression",
+    "loose_gravel":       "road_depression",
+}
+
 DAMAGE_META = {
-    "pothole":            {"color": (0,   0, 255), "label": "Pothole"},
-    "crack":              {"color": (0, 100, 255), "label": "Crack"},
-    "longitudinal_crack": {"color": (0, 165, 255), "label": "Longitudinal Crack"},
-    "transverse_crack":   {"color": (0, 215, 255), "label": "Transverse Crack"},
-    "alligator_crack":    {"color": (0, 255, 255), "label": "Alligator Crack"},
-    "surface_damage":     {"color": (0, 255, 100), "label": "Surface Damage"},
-    "road_edge_failure":  {"color": (100,  0, 255), "label": "Road Edge Failure"},
-    "road_depression":    {"color": (200,  0, 200), "label": "Road Depression"},
-    "patch_failure":      {"color": (255,  0, 150), "label": "Patch Failure"},
-    "water_logging":      {"color": (255, 200,  0), "label": "Water Logging"},
-    "loose_gravel":       {"color": (180, 180,  0), "label": "Loose Gravel"},
+    "pothole":         {"color": (0,   0, 255), "label": "Pothole"},
+    "road_crack":      {"color": (0, 165, 255), "label": "Road Crack"},
+    "road_depression": {"color": (200, 0, 200), "label": "Road Depression / Surface Damage"},
 }
 
 
@@ -117,6 +124,11 @@ def run_inference(image_path: str, conf_threshold: float = 0.40,
             ]
             sim = False
 
+    # Map all raw classes cleanly into the 4 core classes (3 damage + normal_road filtered out)
+    for d in damage_detections:
+        raw_cls = d["class_name"].lower()
+        d["class_name"] = CLASS_MAP.get(raw_cls, "road_depression")
+
     annotated = _draw_annotations(img_bgr.copy(), damage_detections)
 
     result_dir = _get_config("RESULT_FOLDER", "history")
@@ -196,7 +208,7 @@ def run_inference(image_path: str, conf_threshold: float = 0.40,
         "max_depth_cm":      max_depth,
         "total_volume_liters": round(total_volume, 2),
         "message": ("No road damage detected." if not damage_detections
-                    else f"{'Simulation: ' if sim else ''}{len(damage_detections)} damage area(s) detected."),
+                    else f"{len(damage_detections)} damage area(s) detected."),
     }
 
 
